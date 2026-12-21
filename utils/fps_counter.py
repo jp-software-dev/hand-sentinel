@@ -1,29 +1,29 @@
-# Import the time module to access high-resolution performance clocks
+# Importa el módulo time para usar relojes de alta precisión
 import time
 
-# Import deque (double-ended queue) to efficiently manage a rolling list of timestamps
+# Importa deque (cola de doble extremo) para manejar una lista móvil de marcas de tiempo
 from collections import deque
 
 class FPSCounter:
     def __init__(self, history_size: int = 30):
-        # Create a deque to store time records for the specified amount of frames (30 by default)
-        # When it reaches the max length, adding a new item automatically drops the oldest one
+        # Crea una deque para guardar los tiempos de la cantidad de frames indicada (30 por defecto)
+        # Al llegar al máximo, agregar un elemento nuevo descarta automáticamente el más antiguo
         self._timestamps: deque = deque(maxlen=history_size)
 
     def tick(self) -> float:
-        # Get a highly accurate timestamp of the exact moment this line executes
+        # Obtiene una marca de tiempo muy precisa del momento en que se ejecuta esta línea
         now = time.perf_counter()
         
-        # Add the current timestamp to the end of our rolling history
+        # Agrega la marca de tiempo actual al final del historial
         self._timestamps.append(now)
         
-        # Check if we have at least two timestamps to compare; FPS needs a time difference
+        # Se necesitan al menos dos marcas de tiempo; los FPS requieren una diferencia de tiempo
         if len(self._timestamps) < 2:
             return 0.0
             
-        # Calculate the total time elapsed between the oldest timestamp (index 0) and the newest (index -1)
+        # Calcula el tiempo total entre la marca más antigua (índice 0) y la más reciente (índice -1)
         elapsed = self._timestamps[-1] - self._timestamps[0]
         
-        # Calculate FPS: Divide the number of frame intervals (total timestamps minus 1) by the total elapsed time
-        # The 'if elapsed > 0 else 0.0' prevents a division by zero error if the time difference is extremely small
+        # FPS: intervalos entre frames (total de marcas menos 1) divididos por el tiempo transcurrido
+        # El 'if elapsed > 0 else 0.0' evita dividir entre cero si la diferencia es extremadamente pequeña
         return (len(self._timestamps) - 1) / elapsed if elapsed > 0 else 0.0

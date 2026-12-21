@@ -1,126 +1,126 @@
-# Import OpenCV for video capture and image processing
+# Importa OpenCV para la captura de video y el procesamiento de imágenes
 import cv2
 
-# Import Pygame to handle audio playback
+# Importa Pygame para manejar la reproducción de audio
 import pygame
 
-# Import the logging module to print status and error messages to the console
+# Importa el módulo logging para imprimir mensajes de estado y de error en la consola
 import logging
 
-# Import sys to handle system-level exits and closures
+# Importa sys para manejar salidas y cierres a nivel de sistema
 import sys
 
-# Import threading to run the camera capture in a separate background process
+# Importa threading para ejecutar la captura de la cámara en un hilo en segundo plano
 import threading
 
-# Import time to pause the capture thread briefly when the camera fails to deliver a frame
+# Importa time para pausar brevemente el hilo de captura cuando la cámara no entrega un frame
 import time
 
-# Import queue to catch the timeout raised when no frame arrives in time
+# Importa queue para capturar el tiempo de espera agotado cuando no llega un frame a tiempo
 import queue
 
-# Import custom core modules for hand detection and gesture recognition
+# Importa los módulos propios para la detección de manos y el reconocimiento de gestos
 from core.detector import HandSentinelDetector
 from core.gesture_registry import GestureRegistry, ScubaCatGesture
 
-# Import the user interface module to handle the screen and HUD elements
+# Importa el módulo de interfaz de usuario que maneja la pantalla y los elementos del HUD
 from ui.display import HandSentinelUI
 
-# Import configuration settings for the detector and the UI
+# Importa la configuración del detector y de la interfaz
 from config.settings import DETECTOR_CFG, UI_CFG
 
-# Import a custom frame buffer to smoothly handle camera frames without lagging
+# Importa un buffer de frames propio para manejar los cuadros de la cámara sin retrasos
 from utils.frame_buffer import FrameBuffer
 
-# Configure the logging system to show timestamps, severity levels, and the message
+# Configura el sistema de logs para mostrar la hora, el nivel de severidad y el mensaje
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 )
 
-# Initialize a logger specifically for this main script
+# Inicializa un logger específico para este script principal
 logger = logging.getLogger(__name__)
 
-# Number of consecutive 1-second frame timeouts tolerated before assuming the camera is gone
+# Cantidad de esperas consecutivas de 1 segundo sin frame antes de dar la cámara por perdida
 MAX_FRAME_TIMEOUTS = 5
 
 def capture_thread(cap, buffer, stop_event):
-    # Loop continuously until the stop signal event is triggered
+    # Se repite continuamente hasta que se active el evento de parada
     while not stop_event.is_set():
-        # Attempt to read the latest frame from the webcam
+        # Intenta leer el frame más reciente de la cámara web
         success, frame = cap.read()
         
-        # If the frame was successfully captured, flip it horizontally (mirror effect) and put it in the buffer
+        # Si el frame se capturó bien, lo voltea en horizontal (efecto espejo) y lo guarda en el buffer
         if success:
             buffer.put(cv2.flip(frame, 1))
         else:
-            # Back off briefly on a failed read so the thread does not spin the CPU at 100%
+            # Espera un instante tras una lectura fallida para que el hilo no use el 100% de la CPU
             time.sleep(0.01)
 
-    # Log a message once the loop breaks and the thread finishes
+    # Registra un mensaje cuando el bucle termina y el hilo finaliza
     logger.info("Capture thread finished.")
 
 def main():
-    # Initialize the audio mixer from Pygame to allow sound effects
+    # Inicializa el mezclador de audio de Pygame para poder reproducir sonidos
     pygame.mixer.init()
     
-    # Access the default system camera (index 0)
+    # Accede a la cámara predeterminada del sistema (índice 0)
     cap = cv2.VideoCapture(0)
 
-    # Check if the camera was successfully opened; if not, log an error and exit the program
+    # Comprueba que la cámara se haya abierto; si no, registra un error y sale del programa
     if not cap.isOpened():
         logger.error("Could not open the camera.")
         return 1
 
-    # Create a thread-safe frame buffer that holds a maximum of 2 frames to avoid processing lag
+    # Crea un buffer seguro entre hilos con máximo 2 frames para evitar retrasos al procesar
     buffer = FrameBuffer(maxsize=2)
     
-    # Create an event flag to safely signal the background thread when it's time to stop
+    # Crea un evento para avisar de forma segura al hilo en segundo plano cuándo debe detenerse
     stop_evt = threading.Event()
     
-    # Set up the background camera thread, passing the camera, buffer, and stop event
-    # 'daemon=True' ensures this thread will automatically close if the main program crashes
+    # Prepara el hilo de la cámara, pasándole la cámara, el buffer y el evento de parada
+    # 'daemon=True' hace que este hilo se cierre solo si el programa principal falla
     cap_thread = threading.Thread(
         target=capture_thread, args=(cap, buffer, stop_evt), daemon=True
     )
     
-    # Start the background camera capture thread
+    # Inicia el hilo de captura de la cámara
     cap_thread.start()
 
-    # Initialize the hand detection module using confidence settings from the configuration file
+    # Inicializa la detección de manos con los valores de confianza del archivo de configuración
     detector = HandSentinelDetector(
         max_hands=DETECTOR_CFG.max_hands,
         detection_con=DETECTOR_CFG.detection_confidence,
         track_con=DETECTOR_CFG.tracking_confidence
     )
 
-    # Create a registry to manage and store all active gestures
+    # Crea un registro para administrar y guardar todos los gestos activos
     registry = GestureRegistry()
     
-    # Register the specific 'scuba_cat' gesture to be monitored by the registry
+    # Registra el gesto 'scuba_cat' para que el registro lo monitoree
     registry.register("scuba_cat", ScubaCatGesture())
 
-    # Initialize the user interface manager, loading necessary video and audio assets
+    # Inicializa la interfaz de usuario y carga los archivos de video y audio
     ui = HandSentinelUI(
         video_path=UI_CFG.video_path,
         audio_path=UI_CFG.audio_path
     )
 
-    # Log a startup message to let the user know the system is ready
+    # Muestra un mensaje de inicio para avisar que el sistema está listo
     logger.info("Hand Sentinel started. Press 'q' to quit.")
 
-    # Count how many times in a row the camera failed to deliver a frame in time
+    # Cuenta cuántas veces seguidas la cámara no entregó un frame a tiempo
     frame_timeouts = 0
 
     try:
-        # Start the main execution loop to process frames
+        # Inicia el bucle principal para procesar los frames
         while True:
             try:
-                # Attempt to retrieve the latest frame from the background buffer
+                # Intenta obtener el frame más reciente del buffer en segundo plano
                 frame = buffer.get()
                 frame_timeouts = 0
             except queue.Empty:
-                # A short camera stall should not close the app; only give up after several timeouts
+                # Una pausa corta de la cámara no debe cerrar la app; solo se rinde tras varias esperas
                 frame_timeouts += 1
                 logger.warning("No frame received from the camera (%d/%d).", frame_timeouts, MAX_FRAME_TIMEOUTS)
                 if frame_timeouts >= MAX_FRAME_TIMEOUTS:
@@ -128,60 +128,60 @@ def main():
                     break
                 continue
 
-            # Extract the vertical (height) and horizontal (width) dimensions of the current frame
+            # Obtiene el alto y el ancho del frame actual
             height, width = frame.shape[:2]
 
-            # Process the frame to detect hands, returning the drawn frame and a list of hand landmarks
+            # Procesa el frame para detectar manos; devuelve el frame dibujado y la lista de puntos
             frame, all_hands = detector.process_frame(frame)
 
-            # Check the current hand positions against all registered gestures
+            # Evalúa la posición actual de las manos con todos los gestos registrados
             gestures = registry.detect_all(all_hands, width, height)
             
-            # Extract the status of the 'scuba_cat' gesture (True if active, False otherwise)
+            # Obtiene el estado del gesto 'scuba_cat' (True si está activo, False si no)
             combo_active = gestures.get("scuba_cat", False)
 
-            # Draw the Heads-Up Display (HUD) and any visual effects over the frame based on the combo status
+            # Dibuja el HUD y los efectos visuales sobre el frame según el estado del combo
             frame = ui.draw_hud(frame, combo_active=combo_active)
             
-            # Display the final processed frame in the application window
+            # Muestra el frame procesado en la ventana de la aplicación
             ui.show_window(frame, UI_CFG.window_name)
 
-            # Wait for 1 millisecond and check if the 'q' key is pressed to manually break the loop
+            # Espera 1 milisegundo y revisa si se presionó la tecla 'q' para salir del bucle
             if cv2.waitKey(1) & 0xFF == ord('q'):
                 break
 
-            # Stop when the user closes the window with the 'X' button, otherwise imshow would reopen it
+            # Se detiene si el usuario cierra la ventana con la 'X'; si no, imshow la volvería a abrir
             if cv2.getWindowProperty(UI_CFG.window_name, cv2.WND_PROP_VISIBLE) < 1:
                 break
 
-    # Handle the case where the user forcefully stops the script (e.g., using Ctrl+C in the terminal)
+    # Maneja el caso en que el usuario detiene el script a la fuerza (p. ej. con Ctrl+C)
     except KeyboardInterrupt:
         logger.info("Interrupted by the user.")
 
-    # Ensure all hardware resources and windows are properly released when the script stops
+    # Garantiza que el hardware y las ventanas se liberen correctamente al detener el script
     finally:
-        # Trigger the stop event to tell the background thread to halt
+        # Activa el evento de parada para que el hilo en segundo plano se detenga
         stop_evt.set()
         
-        # Wait up to 2 seconds for the capture thread to safely finish closing
+        # Espera hasta 2 segundos a que el hilo de captura termine de forma segura
         cap_thread.join(timeout=2.0)
         
-        # Release the webcam hardware
+        # Libera la cámara web
         cap.release()
         
-        # Shut down the Pygame audio mixer
+        # Apaga el mezclador de audio de Pygame
         pygame.mixer.quit()
         
-        # Close all active OpenCV GUI windows
+        # Cierra todas las ventanas abiertas de OpenCV
         cv2.destroyAllWindows()
         
-        # Log a final confirmation message
+        # Registra un último mensaje de confirmación
         logger.info("Hand Sentinel closed successfully.")
 
-    # Return 0 to indicate the program executed without fatal errors
+    # Devuelve 0 para indicar que el programa terminó sin errores fatales
     return 0
 
-# Check if this script is being run directly (not imported as a module)
+# Comprueba si el script se ejecuta directamente (no importado como módulo)
 if __name__ == "__main__":
-    # Execute the main function and exit with its return code
+    # Ejecuta la función principal y sale con su código de retorno
     sys.exit(main())

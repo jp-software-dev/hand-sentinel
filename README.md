@@ -1,4 +1,4 @@
-# Hand Sentinel: Computer Vision Engine ✋🤖
+# Hand Sentinel: Motor de Visión por Computadora ✋🤖
 
 <p align="left">
   <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" />
@@ -7,164 +7,167 @@
   <img src="https://img.shields.io/badge/Pygame-Audio-FF6F00?style=for-the-badge" />
 </p>
 
-**Hand Sentinel** is a real-time computer vision engine written in Python. It uses Google's **MediaPipe Hands** neural network to track 21 landmarks on each hand (up to 2 hands, 42 points) from a regular webcam. A geometric gesture classifier reads those landmarks and, when it recognizes the "Scuba" pose, plays a green-screen video overlay with audio, without touching the keyboard or mouse.
+**Hand Sentinel** es un motor de visión por computadora en tiempo real escrito en Python. Usa la red neuronal **MediaPipe Hands** de Google para rastrear 21 puntos de referencia (*landmarks*) en cada mano (hasta 2 manos, 42 puntos) desde una cámara web común. Un clasificador geométrico de gestos lee esos puntos y, cuando reconoce la pose "Scuba", muestra un video superpuesto con pantalla verde y audio, sin tocar el teclado ni el ratón.
 
-## ✨ Core Features
+## ✨ Características principales
 
-* **Bilateral hand tracking:** 21 landmarks per hand, both hands at once, powered by MediaPipe's pretrained neural network.
-* **Rotation-invariant finger detection:** a finger counts as open when its tip is farther from the wrist than its middle joint, so detection works with tilted or horizontal hands, palm or back facing the camera, and either hand.
-* **Gesture-triggered media:** the recognized pose starts a chroma-keyed video overlay (played at its native FPS) and a looping sound; both stop when the pose ends.
-* **Smooth activation:** a short, time-based grace period keeps the effect from flickering when tracking drops for a moment.
-* **Low-latency pipeline:** the camera is read in a background thread into a 2-frame buffer, so processing always uses the most recent frame.
-* **Extensible gestures:** new gestures subclass `BaseGesture` and are added to the `GestureRegistry`.
-* **Centralized configuration:** every threshold, path and UI size lives in `config/settings.py`.
+* **Rastreo de ambas manos:** 21 puntos por mano, las dos manos a la vez, con la red neuronal preentrenada de MediaPipe.
+* **Detección de dedos invariante a la rotación:** un dedo cuenta como abierto cuando su punta está más lejos de la muñeca que su articulación media, así que la detección funciona con las manos inclinadas u horizontales, de palma o de dorso, y con cualquiera de las dos.
+* **Multimedia activada por gestos:** la pose reconocida inicia un video con *chroma key* (a sus FPS originales) y un sonido en bucle; ambos se detienen cuando termina la pose.
+* **Activación estable:** un breve periodo de gracia, medido en tiempo, evita que el efecto parpadee si el rastreo se pierde un momento.
+* **Baja latencia:** la cámara se lee en un hilo en segundo plano hacia un buffer de 2 frames, por lo que siempre se procesa el más reciente.
+* **Gestos extensibles:** los gestos nuevos heredan de `BaseGesture` y se agregan al `GestureRegistry`.
+* **Configuración centralizada:** los umbrales, rutas y tamaños de la interfaz están en `config/settings.py`.
 
-## ⚙️ How It Works
+## ⚙️ Cómo funciona
 
 ```text
-Webcam ──► capture thread ──► FrameBuffer (2 frames)
-                                   │
-                                   ▼
-             HandSentinelDetector (MediaPipe Hands, 21 landmarks/hand)
-                                   │
-                                   ▼
-             GestureRegistry ──► ScubaCatGesture (geometric rules)
-                                   │ combo active?
-                                   ▼
-             HandSentinelUI ──► video overlay + audio + HUD (FPS, status)
+Cámara web ──► hilo de captura ──► FrameBuffer (2 frames)
+                                        │
+                                        ▼
+             HandSentinelDetector (MediaPipe Hands, 21 puntos/mano)
+                                        │
+                                        ▼
+             GestureRegistry ──► ScubaCatGesture (reglas geométricas)
+                                        │ ¿combo activo?
+                                        ▼
+             HandSentinelUI ──► video superpuesto + audio + HUD (FPS, estado)
 ```
 
-1. **Capture:** a daemon thread reads the webcam, mirrors the image and pushes it into a small thread-safe buffer.
-2. **Detection:** MediaPipe returns the landmarks of each detected hand, converted to pixel coordinates.
-3. **Classification:** each registered gesture evaluates the landmarks and returns `True`/`False`.
-4. **Rendering:** the UI draws the HUD and, while the combo is active, overlays the video and plays the audio.
+1. **Captura:** un hilo secundario lee la cámara, refleja la imagen y la guarda en un pequeño buffer seguro entre hilos.
+2. **Detección:** MediaPipe devuelve los puntos de cada mano detectada, convertidos a coordenadas en píxeles.
+3. **Clasificación:** cada gesto registrado evalúa los puntos y devuelve `True`/`False`.
+4. **Renderizado:** la interfaz dibuja el HUD y, mientras el combo está activo, superpone el video y reproduce el audio.
 
-## 🗂️ Project Structure
+## 🗂️ Estructura del proyecto
 
 ```text
 hand-sentinel/
 ├── assets/
-│   ├── Scuba_Cat.mp4        # Green-screen overlay video
-│   └── audio.mp3            # Sound played while the combo is active
+│   ├── Scuba_Cat.mp4        # Video con pantalla verde
+│   └── audio.mp3            # Sonido que suena mientras el combo está activo
 ├── config/
-│   └── settings.py          # DetectorConfig, GestureConfig and UIConfig
+│   └── settings.py          # DetectorConfig, GestureConfig y UIConfig
 ├── core/
-│   ├── detector.py          # MediaPipe hand tracking wrapper
-│   └── gesture_registry.py  # BaseGesture, ScubaCatGesture and GestureRegistry
+│   ├── detector.py          # Envoltura del rastreo de manos de MediaPipe
+│   └── gesture_registry.py  # BaseGesture, ScubaCatGesture y GestureRegistry
 ├── ui/
-│   └── display.py           # Chroma-key video overlay, audio and HUD
+│   └── display.py           # Video con chroma key, audio y HUD
 ├── utils/
-│   ├── fps_counter.py       # Rolling-average FPS counter
-│   └── frame_buffer.py      # Thread-safe buffer that keeps only the latest frames
-├── main.py                  # Entry point and main loop
+│   ├── fps_counter.py       # Contador de FPS con promedio móvil
+│   └── frame_buffer.py      # Buffer seguro entre hilos que conserva solo los últimos frames
+├── main.py                  # Punto de entrada y bucle principal
 └── requirements.txt
 ```
 
-## 🛠 Technologies Used
+## 🛠 Tecnologías utilizadas
 
-* **Language:** Python 3.9 – 3.12 (MediaPipe 0.10.14 does not support newer versions)
-* **Computer vision:** OpenCV
-* **Hand tracking (neural network):** MediaPipe Hands
-* **Gesture classification:** rule-based geometry over the landmarks
-* **Audio:** Pygame mixer
-* **Math / arrays:** NumPy
+* **Lenguaje:** Python 3.9 – 3.12 (MediaPipe 0.10.14 no es compatible con versiones más nuevas)
+* **Visión por computadora:** OpenCV
+* **Rastreo de manos (red neuronal):** MediaPipe Hands
+* **Clasificación de gestos:** reglas geométricas sobre los puntos de la mano
+* **Audio:** mezclador de Pygame
+* **Matemáticas / arreglos:** NumPy
 
-## 🚀 Installation & Setup
+## 🚀 Instalación y configuración
 
-1. Clone the repository:
+1. Clona el repositorio:
 
 ```bash
 git clone https://github.com/jp-software-dev/hand-sentinel.git
 ```
 
-2. Navigate into the project directory:
+2. Entra en la carpeta del proyecto:
 
 ```bash
 cd hand-sentinel
 ```
 
-3. (Recommended) Create and activate a virtual environment:
+3. (Recomendado) Crea y activa un entorno virtual. En Windows:
 
 ```bash
-python -m venv venv
+py -3.12 -m venv venv
 ```
 
 ```bash
 venv\Scripts\activate
 ```
 
-On Linux/macOS use `source venv/bin/activate` instead.
+En Linux/macOS usa `python3.12 -m venv venv` y `source venv/bin/activate`. Puedes cambiar `3.12` por otra versión compatible que tengas instalada.
 
-4. Install the dependencies:
+4. Instala las dependencias:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-5. Run the engine:
+5. Ejecuta el motor desde la carpeta del proyecto:
 
 ```bash
 python main.py
 ```
 
-## 🎮 Usage: The "Scuba" Trigger
+## 🎮 Uso: el gesto "Scuba"
 
-With the webcam active, Hand Sentinel draws the landmarks of your hands in real time. The combo is detected when **all** of these are true:
+Con la cámara activa, Hand Sentinel dibuja en tiempo real los puntos de tus manos. El combo se detecta cuando se cumple **todo** esto:
 
-* **Both hands** are fully visible in the frame.
-* The hands are **separated** by at least 15% of the frame width.
-* At least **one hand is in the upper part of the frame** (top 55%, around the face).
-* **One hand is closed** (0–1 fingers open) and **the other is open** (4–5 fingers open).
+* **Las dos manos** se ven completas en la imagen.
+* Las manos están **separadas** al menos un 15% del ancho de la imagen.
+* Al menos **una mano está en la parte superior de la imagen** (55% superior, a la altura del rostro).
+* **Una mano está cerrada** (0–1 dedos abiertos) y **la otra abierta** (4–5 dedos abiertos).
 
-A natural way to do it: make a fist in front of your mouth (the "regulator") and raise the other hand open, like a scuba diver. The detector does not track your face, so only the conditions above matter.
+Una forma natural de hacerlo: cierra el puño frente a la boca (el "regulador") y levanta la otra mano abierta, como un buzo. El detector no rastrea tu rostro, así que solo importan las condiciones anteriores.
 
-While the combo is active, the Scuba Cat video appears in the top-right corner, the audio loops and the HUD shows `COMBO DETECTED`. The effect stays on for 0.7 s after the pose breaks to avoid flickering.
+Mientras el combo está activo, el video de Scuba Cat aparece en la esquina superior derecha, el audio se repite en bucle y el HUD muestra `COMBO DETECTED`. El efecto se mantiene 0.7 s después de romper la pose para evitar parpadeos.
 
-### Controls
+Los textos en pantalla y los mensajes de consola están en inglés.
 
-* Press **`q`** or close the window to exit.
+### Controles
 
-## 🔧 Configuration
+* Presiona **`q`** o cierra la ventana para salir.
 
-All tunable values are in [`config/settings.py`](config/settings.py):
+## 🔧 Configuración
 
-| Setting | Default | Description |
+Todos los valores ajustables están en [`config/settings.py`](config/settings.py):
+
+| Parámetro | Valor por defecto | Descripción |
 | --- | --- | --- |
-| `DetectorConfig.max_hands` | `2` | Maximum hands tracked |
-| `DetectorConfig.detection_confidence` | `0.5` | Minimum confidence to detect a hand |
-| `DetectorConfig.tracking_confidence` | `0.5` | Minimum confidence to keep tracking a hand |
-| `GestureConfig.combo_grace_seconds` | `0.7` | Seconds the combo stays active after the pose breaks |
-| `GestureConfig.min_hand_separation_ratio` | `0.15` | Minimum distance between hands (ratio of frame width) |
-| `GestureConfig.face_zone_ratio` | `0.55` | Upper portion of the frame considered the face zone |
-| `GestureConfig.max_fingers_closed` | `1` | Maximum open fingers for the "closed" hand |
-| `GestureConfig.min_fingers_open` | `4` | Minimum open fingers for the "open" hand |
-| `UIConfig.video_path` / `audio_path` | `assets/...` | Media files used by the effect |
-| `UIConfig.cat_overlay_size` | `(180, 180)` | Box the overlay video is fitted into (aspect ratio is kept) |
-| `UIConfig.window_name` | `Hand Sentinel - Scuba Mode` | Window title |
-| `UIConfig.fps_history_size` | `30` | Frames averaged for the FPS counter |
+| `DetectorConfig.max_hands` | `2` | Máximo de manos rastreadas |
+| `DetectorConfig.detection_confidence` | `0.5` | Confianza mínima para detectar una mano |
+| `DetectorConfig.tracking_confidence` | `0.5` | Confianza mínima para seguir rastreando una mano |
+| `GestureConfig.combo_grace_seconds` | `0.7` | Segundos que el combo sigue activo tras romper la pose |
+| `GestureConfig.min_hand_separation_ratio` | `0.15` | Distancia mínima entre las manos (proporción del ancho) |
+| `GestureConfig.face_zone_ratio` | `0.55` | Parte superior de la imagen considerada zona del rostro |
+| `GestureConfig.max_fingers_closed` | `1` | Máximo de dedos abiertos en la mano "cerrada" |
+| `GestureConfig.min_fingers_open` | `4` | Mínimo de dedos abiertos en la mano "abierta" |
+| `UIConfig.video_path` / `audio_path` | `assets/...` | Archivos multimedia del efecto |
+| `UIConfig.cat_overlay_size` | `(180, 180)` | Recuadro al que se ajusta el video (se mantiene la proporción) |
+| `UIConfig.window_name` | `Hand Sentinel - Scuba Mode` | Título de la ventana |
+| `UIConfig.fps_history_size` | `30` | Frames que se promedian para el contador de FPS |
 
-## 🧩 Adding a New Gesture
+## 🧩 Cómo agregar un gesto
 
-1. Create a class in `core/gesture_registry.py` that inherits from `BaseGesture` and implements `detect(all_hands, width, height) -> bool`.
-2. Register it in `main.py`:
+1. Crea una clase en `core/gesture_registry.py` que herede de `BaseGesture` e implemente `detect(all_hands, width, height) -> bool`.
+2. Regístrala en `main.py`:
 
 ```python
 registry.register("my_gesture", MyGesture())
 ```
 
-3. Read its state from the dictionary returned by `registry.detect_all(...)`.
+3. Lee su estado en el diccionario que devuelve `registry.detect_all(...)`.
 
-## 🩺 Troubleshooting
+## 🩺 Solución de problemas
 
-* **`Could not open the camera.`** Another app may be using the webcam, or camera access is blocked in your OS privacy settings.
-* **`Overlay video not found or empty`** Check that `assets/Scuba_Cat.mp4` exists. The file name is case-sensitive on Linux/macOS.
-* **`Audio not found`** Check that `assets/audio.mp3` exists.
-* **`No frame received from the camera`** The webcam stalled; the app retries and closes only after several consecutive failures.
+* **`Could not open the camera.`** Puede que otra aplicación esté usando la cámara o que el sistema operativo bloquee el acceso en su configuración de privacidad.
+* **`Overlay video not found or empty`** Comprueba que exista `assets/Scuba_Cat.mp4` y ejecuta el programa desde la carpeta del proyecto. El nombre distingue mayúsculas en Linux/macOS.
+* **`Audio not found`** Comprueba que exista `assets/audio.mp3` y ejecuta el programa desde la carpeta del proyecto.
+* **`No frame received from the camera`** La cámara se detuvo un momento; la app reintenta y solo se cierra tras varios fallos seguidos.
+* **`pip` no encuentra `mediapipe==0.10.14`** Tu versión de Python es demasiado nueva. Crea el entorno virtual con Python 3.12.
 
-## 🔗 Related Project
+## 🔗 Proyecto relacionado
 
-Hand Sentinel uses MediaPipe landmarks with hand-written geometric rules. For a learned approach built on the same landmarks, see [**NeuralSign-LSM**](https://github.com/jp-software-dev/neural-sign-lsm), which trains a neural network to translate the Mexican Sign Language alphabet into text and voice.
+Hand Sentinel usa los puntos de MediaPipe con reglas geométricas escritas a mano. Si buscas un enfoque con aprendizaje sobre los mismos puntos, consulta [**NeuralSign-LSM**](https://github.com/jp-software-dev/neural-sign-lsm), que entrena una red neuronal para traducir el alfabeto de la Lengua de Señas Mexicana a texto y voz.
 
-## 👤 Author
+## 👤 Autor
 
 Juan Pablo Mercado Arizmendi
