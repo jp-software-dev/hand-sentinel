@@ -1,26 +1,26 @@
-# Import the queue module to create a thread-safe data structure for storing frames
+# Importa el módulo queue para crear una estructura segura entre hilos que guarde frames
 import queue
 
 class FrameBuffer:
     def __init__(self, maxsize=2):
-        # Initialize a thread-safe Queue object that will hold the frames
-        # By default, it limits the size to 2 frames to ensure we only process the most recent data
+        # Inicializa una Queue segura entre hilos que contendrá los frames
+        # Por defecto limita el tamaño a 2 frames para procesar solo los datos más recientes
         self.queue = queue.Queue(maxsize=maxsize)
 
     def put(self, frame):
-        # Check if the queue has already reached its maximum capacity
+        # Comprueba si la cola ya alcanzó su capacidad máxima
         if self.queue.full():
             try:
-                # If full, immediately remove the oldest frame without waiting to make room
+                # Si está llena, quita sin esperar el frame más antiguo para hacer espacio
                 self.queue.get_nowait()
             except queue.Empty:
-                # If the queue was somehow emptied right before removing an item, ignore the error and proceed
+                # Si la cola se vació justo antes de quitar un elemento, ignora el error y continúa
                 pass
                 
-        # Insert the fresh, newly captured frame into the queue
+        # Inserta en la cola el frame recién capturado
         self.queue.put(frame)
 
     def get(self):
-        # Extract and return the oldest available frame from the buffer
-        # If the queue is empty, wait up to 1.0 second for a frame to arrive before failing
+        # Extrae y devuelve el frame más antiguo disponible en el buffer
+        # Si la cola está vacía, espera hasta 1.0 segundo a que llegue un frame antes de fallar
         return self.queue.get(timeout=1.0)

@@ -1,119 +1,119 @@
-# Import the ABC (Abstract Base Class) module to create a template for all gestures
+# Importa el módulo ABC (clase base abstracta) para crear la plantilla de todos los gestos
 from abc import ABC, abstractmethod
 
-# Import math to calculate distances between coordinates
+# Importa math para calcular distancias entre coordenadas
 import math
 
-# Import time to measure the grace period in seconds instead of frames
+# Importa time para medir el periodo de gracia en segundos en lugar de frames
 import time
 
-# Import the gesture thresholds so they can be tuned from a single place
+# Importa los umbrales de los gestos para ajustarlos desde un solo lugar
 from config.settings import GESTURE_CFG
 
 class BaseGesture(ABC):
-    # Enforce that any class inheriting from BaseGesture MUST have a 'detect' method
+    # Obliga a que toda clase que herede de BaseGesture tenga un método 'detect'
     @abstractmethod
     def detect(self, all_hands: list, width: int, height: int) -> bool:
         ...
 
 class ScubaCatGesture(BaseGesture):
     def __init__(self, cfg=GESTURE_CFG):
-        # Store the thresholds that define a valid pose
+        # Guarda los umbrales que definen una pose válida
         self.cfg = cfg
-        # Define the point IDs corresponding to the tips of the 5 fingers
+        # IDs de los puntos que corresponden a las puntas de los 5 dedos
         self.tip_ids = [4, 8, 12, 16, 20]
-        # Timestamp of the last frame where the full pose was detected (None = never)
+        # Marca de tiempo del último frame con la pose completa (None = nunca)
         self._last_valid_time = None
 
     @staticmethod
     def _dist(landmark_list, a, b):
-        # Return the Euclidean distance in pixels between two landmarks of the same hand
+        # Devuelve la distancia euclidiana en píxeles entre dos puntos de la misma mano
         return math.hypot(landmark_list[a][1] - landmark_list[b][1],
                           landmark_list[a][2] - landmark_list[b][2])
 
     def scan_active_fingers(self, landmark_list):
-        # If the hand doesn't have all 21 points, return an array indicating 5 closed fingers
+        # Si la mano no tiene los 21 puntos, devuelve una lista que indica 5 dedos cerrados
         if len(landmark_list) != 21:
             return [0] * 5
 
         active = []
 
-        # Thumb: it is open when its tip is farther from the pinky base (17) than its inner joint (3).
-        # Comparing distances instead of X coordinates works for both hands, palm or back facing the camera
+        # Pulgar: está abierto si la punta queda más lejos de la base del meñique (17) que su articulación interna (3).
+        # Comparar distancias en vez de coordenadas X funciona con ambas manos, de palma o de dorso
         active.append(1 if self._dist(landmark_list, 4, 17) > self._dist(landmark_list, 3, 17) else 0)
 
-        # Loop through the remaining 4 fingers
+        # Recorre los 4 dedos restantes
         for fid in range(1, 5):
             tip = self.tip_ids[fid]
             pip = tip - 2
 
-            # A finger is open when its tip is farther from the wrist (0) than its middle joint (PIP).
-            # Unlike comparing Y coordinates, this still works when the hand is tilted or horizontal
+            # Un dedo está abierto si la punta queda más lejos de la muñeca (0) que su articulación media (PIP).
+            # A diferencia de comparar coordenadas Y, esto funciona con la mano inclinada u horizontal
             active.append(1 if self._dist(landmark_list, tip, 0) > self._dist(landmark_list, pip, 0) else 0)
 
         return active
 
     def detect(self, all_hands, width, height) -> bool:
-        # Check if exactly two hands are on the screen
+        # Comprueba que haya exactamente dos manos en pantalla
         if len(all_hands) == 2:
             hand1 = all_hands[0]
             hand2 = all_hands[1]
             
-            # Ensure both hands are fully mapped (no ghosting/glitches)
+            # Asegura que ambas manos estén completas (sin detecciones fantasma ni fallos)
             if len(hand1) == 21 and len(hand2) == 21:
                 
-                # Extract the center coordinates (lower middle finger joint) of both hands
+                # Obtiene el punto central (base del dedo medio) de ambas manos
                 cx1, cy1 = hand1[9][1], hand1[9][2]
                 cx2, cy2 = hand2[9][1], hand2[9][2]
                 
-                # Calculate the exact distance between the centers of both hands
+                # Calcula la distancia exacta entre los centros de ambas manos
                 distance_between_hands = math.hypot(cx2 - cx1, cy2 - cy1)
                 
-                # Define the minimum distance they must be apart (a ratio of the screen width)
+                # Define la distancia mínima de separación (proporción del ancho de la pantalla)
                 min_distance_required = width * self.cfg.min_hand_separation_ratio
                 
-                # Proceed only if the hands are safely separated from each other
+                # Continúa solo si las manos están suficientemente separadas
                 if distance_between_hands > min_distance_required:
                     
-                    # Define the limit for the upper area of the screen (the "face zone")
+                    # Define el límite de la zona superior de la pantalla (la "zona del rostro")
                     face_zone_y_max = height * self.cfg.face_zone_ratio
                     
-                    # Check if at least one of the hands is raised into the "face zone"
+                    # Comprueba que al menos una mano esté levantada en la "zona del rostro"
                     if cy1 < face_zone_y_max or cy2 < face_zone_y_max:
                         
-                        # Count the open fingers on both hands (independent of which hand is left or right)
+                        # Cuenta los dedos abiertos de ambas manos (sin importar cuál es izquierda o derecha)
                         fingers1 = sum(self.scan_active_fingers(hand1))
                         fingers2 = sum(self.scan_active_fingers(hand2))
                         
-                        # Validate the pose: One hand must be closed and the other open
+                        # Valida la pose: una mano debe estar cerrada y la otra abierta
                         closed, opened = self.cfg.max_fingers_closed, self.cfg.min_fingers_open
                         is_valid_pose = (fingers1 <= closed and fingers2 >= opened) or (fingers1 >= opened and fingers2 <= closed)
 
-                        # If the pose is completely valid, activate the combo and restart the grace timer
+                        # Si la pose es válida, activa el combo y reinicia el temporizador de gracia
                         if is_valid_pose:
                             self._last_valid_time = time.perf_counter()
                             return True
 
-        # If the combo is broken, keep it active while we are still inside the grace period
+        # Si el combo se rompe, se mantiene activo mientras dure el periodo de gracia
         if self._last_valid_time is not None:
             if time.perf_counter() - self._last_valid_time <= self.cfg.combo_grace_seconds:
                 return True
 
-        # Return False if the gesture is not detected and the tolerance has run out
+        # Devuelve False si no se detecta el gesto y se agotó la tolerancia
         return False
 
 class GestureRegistry:
     def __init__(self):
-        # Create an empty dictionary to store multiple different gestures
+        # Diccionario vacío para guardar varios gestos distintos
         self._gestures = {}
 
     def register(self, name: str, gesture: BaseGesture):
-        # Add a new gesture object to the registry under a specific string name
+        # Agrega un gesto nuevo al registro bajo un nombre específico
         self._gestures[name] = gesture
 
     def detect_all(self, all_hands, width, height) -> dict:
-        # Loop through all registered gestures, run their detect() method, 
-        # and return a dictionary of their True/False statuses
+        # Recorre todos los gestos registrados, ejecuta su método detect()
+        # y devuelve un diccionario con sus estados True/False
         return {
             name: gesture.detect(all_hands, width, height)
             for name, gesture in self._gestures.items()

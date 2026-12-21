@@ -1,67 +1,67 @@
-# Import OpenCV for image manipulation
+# Importa OpenCV para la manipulación de imágenes
 import cv2
 
-# Import Google's MediaPipe library for AI hand tracking
+# Importa la biblioteca MediaPipe de Google para el rastreo de manos con IA
 import mediapipe as mp
 
 class HandSentinelDetector:
     def __init__(self, mode=False, max_hands=2, detection_con=0.5, track_con=0.5):
-        # Load the MediaPipe Hands solution module
+        # Carga el módulo de la solución MediaPipe Hands
         self.mp_hands = mp.solutions.hands
         
-        # Load the drawing utilities to visually plot the hand landmarks on the screen
+        # Carga las utilidades de dibujo para mostrar los puntos de la mano en pantalla
         self.mp_draw = mp.solutions.drawing_utils
         
-        # Initialize the AI hand tracking model with the provided parameters
+        # Inicializa el modelo de rastreo de manos con los parámetros recibidos
         self.hands = self.mp_hands.Hands(
-            static_image_mode=mode,             # False means it treats input as a video stream (faster)
-            max_num_hands=max_hands,            # Limit to tracking up to 2 hands
-            model_complexity=0,                 # 0 is the fastest model, 1 is more accurate but slower
+            static_image_mode=mode,             # False trata la entrada como un flujo de video (más rápido)
+            max_num_hands=max_hands,            # Limita el rastreo a un máximo de 2 manos
+            model_complexity=0,                 # 0 es el modelo más rápido; 1 es más preciso pero más lento
             min_detection_confidence=float(detection_con),
             min_tracking_confidence=float(track_con)
         )
         
-        # Create an internal variable to store the latest raw detection results
+        # Variable interna para guardar los últimos resultados de detección sin procesar
         self._results = None
 
     def process_frame(self, img, draw=True):
-        # Get the height and width of the current camera frame
+        # Obtiene el alto y el ancho del frame actual de la cámara
         height, width = img.shape[:2]
 
-        # Convert the image from BGR (OpenCV's default) to RGB (MediaPipe's requirement)
+        # Convierte la imagen de BGR (formato de OpenCV) a RGB (el que requiere MediaPipe)
         img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
         
-        # Lock the image memory to improve performance before passing it to the AI
+        # Bloquea la escritura de la imagen para mejorar el rendimiento antes de pasarla a la IA
         img_rgb.flags.writeable = False
         
-        # Process the image with the AI model to find hands
+        # Procesa la imagen con el modelo de IA para encontrar manos
         self._results = self.hands.process(img_rgb)
         
-        # Unlock the image memory again
+        # Vuelve a habilitar la escritura de la imagen
         img_rgb.flags.writeable = True
 
-        # Initialize an empty list to store the processed coordinates of all detected hands
+        # Lista vacía donde se guardan las coordenadas procesadas de todas las manos detectadas
         all_hands = []
 
-        # If no hands were found in this frame, return the untouched image and the empty list
+        # Si no se encontraron manos, devuelve la imagen sin cambios y la lista vacía
         if not self._results.multi_hand_landmarks:
             return img, all_hands
 
-        # Loop through each individual hand detected by the AI
+        # Recorre cada mano detectada por la IA
         for hand_lms in self._results.multi_hand_landmarks:
-            # If the draw flag is True, draw the skeleton lines and red dots on the original image
+            # Si draw es True, dibuja las líneas del esqueleto y los puntos rojos sobre la imagen original
             if draw:
                 self.mp_draw.draw_landmarks(img, hand_lms, self.mp_hands.HAND_CONNECTIONS)
 
-            # Create a structured list of landmarks for this specific hand
-            # Convert the AI's normalized coordinates (0.0 to 1.0) into actual screen pixels by multiplying by width and height
+            # Crea una lista estructurada con los puntos de esta mano
+            # Convierte las coordenadas normalizadas (0.0 a 1.0) en píxeles multiplicando por el ancho y el alto
             hand_data = [
                 [pid, int(lm.x * width), int(lm.y * height)]
                 for pid, lm in enumerate(hand_lms.landmark)
             ]
             
-            # Add this fully processed hand to our master list
+            # Agrega la mano ya procesada a la lista principal
             all_hands.append(hand_data)
 
-        # Return the modified image (with drawings) and the organized list of hand coordinates
+        # Devuelve la imagen modificada (con dibujos) y la lista ordenada de coordenadas
         return img, all_hands
