@@ -62,7 +62,7 @@ hand-sentinel/
 
 ## 🛠 Tecnologías utilizadas
 
-* **Lenguaje:** Python 3.9 – 3.12 (MediaPipe 0.10.14 no es compatible con versiones más nuevas)
+* **Lenguaje:** Python 3.9 – 3.12 (MediaPipe 0.10.21 no es compatible con versiones más nuevas)
 * **Visión por computadora:** OpenCV
 * **Rastreo de manos (red neuronal):** MediaPipe Hands
 * **Clasificación de gestos:** reglas geométricas sobre los puntos de la mano
@@ -162,7 +162,7 @@ registry.register("my_gesture", MyGesture())
 * **`Overlay video not found or empty`** Comprueba que exista `assets/Scuba_Cat.mp4` y ejecuta el programa desde la carpeta del proyecto. El nombre distingue mayúsculas en Linux/macOS.
 * **`Audio not found`** Comprueba que exista `assets/audio.mp3` y ejecuta el programa desde la carpeta del proyecto.
 * **`No frame received from the camera`** La cámara se detuvo un momento; la app reintenta y solo se cierra tras varios fallos seguidos.
-* **`pip` no encuentra `mediapipe==0.10.14`** Tu versión de Python es demasiado nueva. Crea el entorno virtual con Python 3.12.
+* **`pip` no encuentra `mediapipe==0.10.21`** Tu versión de Python es demasiado nueva. Crea el entorno virtual con Python 3.12.
 
 ## 🔗 Proyecto relacionado
 
